@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>Jump Obstacle Game</title>
+<style>
+  body {
+    background: #dff3ff;
+    color: #333;
+    text-align: center;
+    font-family: Arial;
+    user-select: none;
+  }
+
+  #game {
+    width: 800px;
+    height: 300px;
+    background: linear-gradient(#bde7ff, #eaf7ff);
+    margin: auto;
+    position: relative;
+    overflow: hidden;
+    border: 2px solid #333;
+  }
+
+  #ground {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 40px;
+    background: #7bc96f;
+  }
+
+  /* 🔗 캐릭터 이미지 링크 바꾸는 곳 */
+  #player {
+    width: 48px;
+    height: 48px;
+    position: absolute;
+    left: 100px;
+    bottom: 40px;
+  }
+
+  .obstacle {
+    position: absolute;
+    bottom: 40px;
+    background: #ff6b6b;
+    border-radius: 6px;
+  }
+
+  #ui {
+    display: flex;
+    justify-content: space-between;
+    width: 800px;
+    margin: 10px auto;
+    font-size: 18px;
+  }
+</style>
+</head>
+
+<body>
+<h2>🏃 점점 어려워지는 점프 게임</h2>
+<p>PC: Space / 모바일: 화면 터치</p>
+
+<div id="ui">
+  <div id="hp">❤️❤️❤️</div>
+  <div id="score">Score: 0</div>
+</div>
+
+<div id="game">
+  <div id="ground"></div>
+  <img
+    id="player"
+    src="https://i.imgur.com/8QfQZ5G.png"
+    alt="player">
+</div>
+
+<script>
+  const game = document.getElementById("game");
+  const player = document.getElementById("player");
+  const scoreText = document.getElementById("score");
+  const hpText = document.getElementById("hp");
+
+  let y = 40;
+  let vy = 0;
+  let onGround = true;
+
+  let obstacles = [];
+  let speed = 5;
+  let spawnTime = 1600;
+
+  let score = 0;
+  let hp = 3;
+  let gameOver = false;
+
+  const gravity = 0.8;
+  const jumpPower = 14;
+
+  /* 🎵 귀여운 충돌 소리 */
+  function playPopSound() {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = "triangle";
+    osc.frequency.value = 420;
+    gain.gain.value = 0.07;
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start();
+    osc.stop(ctx.currentTime + 0.12);
+  }
+
+  function jump() {
+    if (onGround && !gameOver) {
+      vy = jumpPower;
+      onGround = false;
+    }
+  }
+
+  document.addEventListener("keydown", e => {
+    if (e.key === " ") jump();
+  });
+
+  game.addEventListener("touchstart", e => {
+    e.preventDefault();
+    jump();
+  });
+
+  function createObstacle() {
+    const obs = document.createElement("div");
+    obs.className = "obstacle";
+
+    // 🔀 피할 수 있는 랜덤 크기
+    const width = 25 + Math.random() * 20;   // 25 ~ 45
+    const height = 30 + Math.random() * 30;  // 30 ~ 60
+
+    obs.style.width = width + "px";
+    obs.style.height = height + "px";
+    obs.style.right = "-50px";
+
+    game.appendChild(obs);
+    obstacles.push(obs);
+  }
+
+  function updatePlayer() {
+    vy -= gravity;
+    y += vy;
+
+    if (y <= 40) {
+      y = 40;
+      vy = 0;
+      onGround = true;
+    }
+
+    player.style.bottom = y + "px";
+  }
+
+  function updateObstacles() {
+    obstacles.forEach((obs, i) => {
+      let x = obs.offsetLeft;
+      obs.style.left = x - speed + "px";
+
+      const obsWidth = obs.offsetWidth;
+      const obsHeight = obs.offsetHeight;
+
+      // 충돌 판정
+      if (
+        x < 140 && x + obsWidth > 100 &&
+        y < 40 + obsHeight
+      ) {
+        game.removeChild(obs);
+        obstacles.splice(i, 1);
+        hp--;
+        playPopSound();
+        updateHP();
+        if (hp <= 0) endGame();
+      }
+
+      if (x < -60) {
+        game.removeChild(obs);
+        obstacles.splice(i, 1);
+        score++;
+        scoreText.innerText = "Score: " + score;
+      }
+    });
+  }
+
+  function updateHP() {
+    hpText.innerText = "❤️".repeat(hp);
+  }
+
+  function endGame() {
+    gameOver = true;
+    alert("게임 오버! 점수: " + score);
+    location.reload();
+  }
+
+  function difficultyUp() {
+    speed += 0.2;
+    if (spawnTime > 800) spawnTime -= 80;
+  }
+
+  setInterval(() => {
+    if (!gameOver) createObstacle();
+  }, spawnTime);
+
+  setInterval(() => {
+    if (!gameOver) difficultyUp();
+  }, 5000);
+
+  function gameLoop() {
+    if (!gameOver) {
+      updatePlayer();
+      updateObstacles();
+    }
+    requestAnimationFrame(gameLoop);
+  }
+
+  updateHP();
+  gameLoop();
+</script>
+</body>
+</html>
